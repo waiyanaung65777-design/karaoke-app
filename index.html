@@ -54,9 +54,7 @@
   <section class="phone">
     <h2>📱 ဖုန်း Remote (demo)</h2>
     <p>မြန်မာလို ရိုက်ရိုက်၊ English အသံထွက် (romanized) ရိုက်ရိုက် ရှာလို့ရအောင် လုပ်ထားတယ်။ ဥပမာ — <i>kabar</i> လို့ ရိုက်ကြည့်။</p>
-    <input id="kid" placeholder="B2 keyID (အစစ်ဖွင့်ဖို့ပဲ)">
-    <input id="akey" placeholder="B2 applicationKey (အစစ်ဖွင့်ဖို့ပဲ)">
-    <input id="search" placeholder="သီချင်းရှာရန်… (ဥပမာ kabar / lo ka dan)">
+        <input id="search" placeholder="သီချင်းရှာရန်… (ဥပမာ kabar / lo ka dan)">
     <div id="list"></div>
     <div class="queue"><h3>Queue (တန်းစီထားတာ)</h3><ol id="queueList"><li style="color:#78716c">ဘာမှ မရှိသေးပါ</li></ol></div>
   </section>
@@ -107,8 +105,8 @@ async function wireWorklet(){
   src.connect(awNode); awNode.connect(awCtx.destination);
 }
 async function playReal(file){
-  const kid=$("kid").value.trim(), ak=$("akey").value.trim();
-  if(!kid||!ak){ alert('B2 keyID + applicationKey အရင် paste လုပ်ပေးပါ'); return false; }
+  // B2 key တွေ မထည့်သေးဘူး (စမ်းနေတဲ့အချိန်) — အစစ် မဖွင့်သေးဘူး
+  return false;
   try{
     const url=await presign(file,kid,ak);
     const v=$("realVideo"); v.style.display='block'; v.src=url; v.load();
