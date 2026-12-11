@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke Prototype — TV + Phone Remote (Demo)</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Noto Sans Myanmar",sans-serif;background:#111827;color:#f9fafb}
+  header{padding:14px 20px;display:flex;justify-content:space-between;align-items:center;background:#0b1220;border-bottom:1px solid #1f2937}
+  header b{font-size:18px} .badge{background:#14532d;color:#ecfdf5;padding:4px 10px;border-radius:999px;font-size:12px}
+  main{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;padding:16px;max-width:1280px;margin:auto}
+  @media(max-width:820px){main{grid-template-columns:1fr}}
+  .tv{background:radial-gradient(ellipse at top,#1e3a5f,#0b1220 70%);border:1px solid #334155;border-radius:16px;padding:28px;min-height:480px;display:flex;flex-direction:column}
+  .room{font-size:14px;color:#93c5fd;letter-spacing:.08em}
+  .now{font-size:34px;font-weight:800;margin:14px 0 4px}
+  .artist{color:#cbd5e1;margin-bottom:22px}
+  .lyrics{font-size:26px;line-height:1.9;flex:1}
+  .lyrics div{opacity:.38;transition:.3s} .lyrics div.on{opacity:1;color:#fde68a;font-weight:700}
+  .bar{height:8px;background:#1f2937;border-radius:99px;overflow:hidden;margin:16px 0 8px}
+  .bar i{display:block;height:100%;width:0;background:#22c55e;transition:width .5s linear}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  button{border:0;border-radius:999px;padding:9px 16px;font-size:15px;cursor:pointer;background:#14532d;color:#fff}
+  button.ghost{background:#1f2937;color:#e5e7eb} button:active{transform:scale(.97)}
+  .phone{background:#fdfcf8;color:#1c1917;border-radius:16px;padding:18px;border:1px solid #e6e1d2}
+  .phone h2{margin:0 0 4px;font-size:19px} .phone p{margin:0 0 12px;color:#57534e;font-size:13px}
+  input{width:100%;padding:11px 14px;border:1px solid #d6d3d1;border-radius:999px;font-size:16px;margin-bottom:12px}
+  .song{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid #eee7d7}
+  .song small{display:block;color:#78716c} .song button{padding:6px 14px;font-size:14px}
+  .queue{margin-top:16px;background:#f4f1e8;border-radius:12px;padding:12px}
+  .queue h3{margin:0 0 8px;font-size:15px} .queue li{margin:5px 0}
+  .note{max-width:1280px;margin:0 auto 20px;padding:0 16px;color:#9ca3af;font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<header><b>🎤 Karaoke Prototype</b><span class="badge">DEMO + အစစ် ၁ ပုဒ် (မဆုံးသောလမ်း)</span></header>
+<main>
+  <section class="tv">
+    <div class="room">ROOM CODE: <b id="room">KTV-2481</b> · ဖုန်းနဲ့ ဒီ code ရိုက်ထည့်ပြီး ချိတ်မယ် (အစစ်မှာ QR ပါမယ်)</div>
+    <div class="now" id="nowTitle">သီချင်း မရွေးရသေးပါ</div>
+    <div class="artist" id="nowArtist">ညာဘက် ဖုန်း panel ကနေ သီချင်းရွေးပြီး Queue ထည့်ကြည့်ပါ</div>
+    <video id="realVideo" controls crossorigin="anonymous" playsinline style="width:100%;background:#000;border-radius:12px;display:none"></video>
+    <div class="lyrics" id="lyrics"></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div id="time" style="color:#94a3b8;font-size:13px">0:00 / 0:24 (demo အချိန်)</div>
+    <div class="controls">
+      <button id="playBtn">▶ ဖွင့်မယ်</button>
+      <button class="ghost" id="skipBtn">⏭ နောက်တစ်ပုဒ်</button>
+      <button class="ghost" id="keyDown">Key −</button>
+      <span id="keyVal" style="align-self:center">Key 0</span>
+      <button class="ghost" id="keyUp">Key +</button>
+    </div>
+  </section>
+
+  <section class="phone">
+    <h2>📱 ဖုန်း Remote (demo)</h2>
+    <p>မြန်မာလို ရိုက်ရိုက်၊ English အသံထွက် (romanized) ရိုက်ရိုက် ရှာလို့ရအောင် လုပ်ထားတယ်။ ဥပမာ — <i>kabar</i> လို့ ရိုက်ကြည့်။</p>
+    <input id="kid" placeholder="B2 keyID (အစစ်ဖွင့်ဖို့ပဲ)">
+    <input id="akey" placeholder="B2 applicationKey (အစစ်ဖွင့်ဖို့ပဲ)">
+    <input id="search" placeholder="သီချင်းရှာရန်… (ဥပမာ kabar / lo ka dan)">
+    <div id="list"></div>
+    <div class="queue"><h3>Queue (တန်းစီထားတာ)</h3><ol id="queueList"><li style="color:#78716c">ဘာမှ မရှိသေးပါ</li></ol></div>
+  </section>
+</main>
+<p class="note">ဒါက ပုံစံမြင်ရအောင် လုပ်ထားတဲ့ prototype ပဲ ဖြစ်ပါတယ် — TV နဲ့ ဖုန်း panel က ဒီ page တစ်ခုတည်းထဲမှာ အတူရှိနေပြီး၊ အစစ်မှာတော့ Supabase Realtime နဲ့ ဖုန်းအစစ် ↔ TV အစစ် ချိတ်မယ်၊ သီချင်း MP4 ကို Backblaze B2 ကနေ stream ဖွင့်မယ် (key paste လုပ်ရင် "မဆုံးသောလမ်း" အစစ် ဖွင့်လို့ရတယ်)၊ QR code အစစ် ပါမယ်။ စာသားတွေက demo စာကြောင်းတွေပဲ ဖြစ်ပြီး သီချင်းစာသား အစစ် မဟုတ်ပါ။</p>
+
+<script>
+const DEMO_LYRICS = ["(demo စာသား) ပထမစာကြောင်း ဒီမှာ ပေါ်မယ်","(demo စာသား) ဒုတိယစာကြောင်း အရောင်ပြောင်းပြီး လိုက်ရွေ့မယ်","(demo စာသား) တတိယစာကြောင်း","(demo စာသား) စတုတ္ထစာကြောင်း","(demo စာသား) ပဉ္စမစာကြောင်း","(demo စာသား) နောက်ဆုံးစာကြောင်း"];
+const SONGS = [
+  {title:"ကမ္ဘာ့အပြင်ဘက်", roman:"kabar a pyin bat", lang:"မြန်မာ"},
+  {title:"ချစ်ရတဲ့သူ", roman:"chit ya tae thu", lang:"မြန်မာ"},
+  {title:"စာ", roman:"sar", lang:"မြန်မာ"},
+  {title:"အရမ်းလွမ်းနေပြီ", roman:"a yan lwan nay pyi", lang:"မြန်မာ"},
+  {title:"လောကဓံ", roman:"lo ka dan", lang:"မြန်မာ"},
+  {title:"မဆုံးသောလမ်း", roman:"ma sone tha lan", lang:"မြန်မာ", file:"masone-tha-lan.mp4"},
+  {title:"မွေးနေ့လက်ဆောင်များ", roman:"mway nay lat saung myar", lang:"မြန်မာ"},
+  {title:"ရပါတယ် ထွက်သွားပါ", roman:"ya par tal htwat thwar par", lang:"မြန်မာ"},
+  {title:"Demo English Song", roman:"demo english song", lang:"English"},
+  {title:"Demo Thai Song", roman:"demo thai song", lang:"ไทย"}
+];
+const DURATION = 24; // demo seconds
+// --- real B2 + AudioWorklet playback (verified 2026-12-11) ---
+const B2={BUCKET:'karaoke-test-waiyan',ENDPOINT:'s3.us-east-005.backblazeb2.com',REGION:'us-east-005'};
+const enc=new TextEncoder();
+const sha256=b=>crypto.subtle.digest('SHA-256',b);
+const hmac=(k,m)=>crypto.subtle.importKey('raw',k,{name:'HMAC',hash:'SHA-256'},false,['sign']).then(k=>crypto.subtle.sign('HMAC',k,m));
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function presign(file,keyId,appKey){
+  const now=new Date(), d=now.toISOString().slice(0,10).replace(/-/g,''), t=now.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const host=B2.BUCKET+'.'+B2.ENDPOINT, scope=d+'/'+B2.REGION+'/s3/aws4_request';
+  const q={'X-Amz-Algorithm':'AWS4-HMAC-SHA256','X-Amz-Credential':keyId+'/'+scope,'X-Amz-Date':t,'X-Amz-Expires':'3600','X-Amz-SignedHeaders':'host'};
+  const qs=Object.keys(q).sort().map(k=>k+'='+encodeURIComponent(q[k])).join('&');
+  const cr='GET\n/'+file+'\n'+qs+'\nhost:'+host+'\n\nhost\nUNSIGNED-PAYLOAD';
+  const ch=hex(await sha256(enc.encode(cr)));
+  const sts='AWS4-HMAC-SHA256\n'+t+'\n'+scope+'\n'+ch;
+  let k=enc.encode('AWS4'+appKey);
+  for(const x of [d,B2.REGION,'s3','aws4_request']) k=await hmac(k,enc.encode(x));
+  return 'https://'+host+'/'+file+'?'+qs+'&X-Amz-Signature='+hex(await hmac(k,enc.encode(sts)));
+}
+let awCtx=null, awNode=null, awWired=false, realMode=false;
+async function wireWorklet(){
+  if(awWired) return; awWired=true;
+  awCtx=new (window.AudioContext||window.webkitAudioContext)();
+  await awCtx.audioWorklet.addModule('https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@0.2.1/dist/soundtouch-worklet.js');
+  awNode=new AudioWorkletNode(awCtx,'soundtouch-processor');
+  awNode.parameters.get('tempo').value=1; awNode.parameters.get('pitchSemitones').value=key;
+  const src=awCtx.createMediaElementSource($("realVideo"));
+  src.connect(awNode); awNode.connect(awCtx.destination);
+}
+async function playReal(file){
+  const kid=$("kid").value.trim(), ak=$("akey").value.trim();
+  if(!kid||!ak){ alert('B2 keyID + applicationKey အရင် paste လုပ်ပေးပါ'); return false; }
+  try{
+    const url=await presign(file,kid,ak);
+    const v=$("realVideo"); v.style.display='block'; v.src=url; v.load();
+    v.addEventListener('play',async()=>{ try{ await wireWorklet(); await awCtx.resume(); }catch(e){} },{once:true});
+    await v.play(); return true;
+  }catch(e){ alert('B2 ဖွင့်မရဘူး: '+e.message); return false; }
+}
+let queue = [], current = null, elapsed = 0, playing = false, timer = null, key = 0;
+
+const $ = id => document.getElementById(id);
+function renderList(){
+  const q = $("search").value.trim().toLowerCase();
+  $("list").innerHTML = SONGS
+    .filter(s => !q || s.title.includes(q) || s.roman.includes(q))
+    .map(s => `<div class="song"><div>${s.title}<small>${s.lang} · ${s.roman}</small></div>
+      <button onclick="addToQueue('${s.title.replace(/'/g,"\\'")}')">+ Queue</button></div>`).join("")
+    || `<p style="color:#78716c">မတွေ့ပါ — တခြား စာလုံးနဲ့ ရှာကြည့်ပါ</p>`;
+}
+function renderQueue(){
+  $("queueList").innerHTML = queue.length
+    ? queue.map((t,i)=>`<li>${t} <button class="ghost" style="padding:2px 10px;font-size:12px" onclick="removeFromQueue(${i})">ဖျက်</button></li>`).join("")
+    : `<li style="color:#78716c">ဘာမှ မရှိသေးပါ</li>`;
+}
+function addToQueue(title){
+  if(!current){ startSong(title); }
+  else { queue.push(title); renderQueue(); }
+}
+function removeFromQueue(i){ queue.splice(i,1); renderQueue(); }
+async function startSong(title){
+  current = title; elapsed = 0;
+  const song = SONGS.find(x=>x.title===title);
+  if(song && song.file){
+    realMode = true;
+    $("nowArtist").textContent = "အစစ် — B2 ကနေ MP4 stream ဖွင့်နေတယ်";
+    $("lyrics").innerHTML = "";
+    const ok = await playReal(song.file);
+    if(!ok){ realMode=false; }
+    else { $("time").textContent = "အစစ် ဖွင့်နေတယ် — video အောက်က seek bar သုံးလို့ရတယ်"; return; }
+  }
+  realMode = false; $("realVideo").style.display='none';
+  $("nowTitle").textContent = title;
+  $("nowArtist").textContent = "Demo playback — အစစ်မှာ R2 က audio stream ဖွင့်မယ်";
+  $("lyrics").innerHTML = DEMO_LYRICS.map(l=>`<div>${l}</div>`).join("");
+  setPlaying(true); tick();
+}
+function setPlaying(p){
+  playing = p;
+  $("playBtn").textContent = p ? "⏸ ရပ်မယ်" : "▶ ဖွင့်မယ်";
+  clearInterval(timer);
+  if(p) timer = setInterval(()=>{ elapsed += 0.5; if(elapsed >= DURATION){ next(); } else tick(); }, 500);
+}
+function tick(){
+  $("prog").style.width = (elapsed/DURATION*100) + "%";
+  const fmt = s => Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
+  $("time").textContent = fmt(elapsed) + " / " + fmt(DURATION) + " (demo အချိန်)";
+  const idx = Math.min(DEMO_LYRICS.length-1, Math.floor(elapsed/DURATION*DEMO_LYRICS.length));
+  [...$("lyrics").children].forEach((el,i)=>el.classList.toggle("on", i===idx));
+}
+function next(){
+  if(queue.length){ startSong(queue.shift()); renderQueue(); }
+  else { current = null; setPlaying(false); elapsed = 0; tick();
+    $("nowTitle").textContent = "Queue ကုန်သွားပြီ";
+    $("nowArtist").textContent = "ဖုန်း panel ကနေ သီချင်း ထပ်ရွေးပါ";
+    $("lyrics").innerHTML = ""; }
+}
+$("playBtn").onclick = () => { if(!current) return; if(realMode){ const v=$("realVideo"); v.paused ? v.play() : v.pause(); setPlaying(!v.paused); } else setPlaying(!playing); };
+$("skipBtn").onclick = () => { if(current) next(); };
+$("keyUp").onclick = () => { key = Math.min(6, key+1); $("keyVal").textContent = "Key " + (key>0?"+":"") + key; if(awNode) awNode.parameters.get('pitchSemitones').value = key; };
+$("keyDown").onclick = () => { key = Math.max(-6, key-1); $("keyVal").textContent = "Key " + (key>0?"+":"") + key; if(awNode) awNode.parameters.get('pitchSemitones').value = key; };
+$("search").addEventListener("input", renderList);
+renderList(); renderQueue();
+</script>
+</body>
+</html>
