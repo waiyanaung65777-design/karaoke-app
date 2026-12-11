@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>မဆုံးသောလမ်း — Key စမ်းမယ် (key မလိုဘူး)</title>
+<style>body{font-family:sans-serif;max-width:640px;margin:16px auto;padding:0 12px;background:#f4f1e8;color:#222}
+button{padding:10px 16px;font-size:16px;margin:4px} video{width:100%;background:#000}
+.key{background:#14532d;color:#fff;border:none;border-radius:8px}</style>
+<h2>မဆုံးသောလမ်း — Key transpose စမ်းမယ်</h2>
+<p>Key ထည့်စရာ မလိုဘူး — play နှိပ်ရုံပဲ။ Key +/− နှိပ်ရင် အသံ အနိမ့်အမြင့် ပြောင်းမယ်၊ tempo မပြောင်းဘူး။</p>
+<video id="player" controls crossorigin="anonymous" playsinline></video>
+<div><button class="key" id="kd">Key −</button> <b id="kv">Key 0</b> <button class="key" id="ku">Key +</button></div>
+<p><small>ဒီ link က 7 ရက် သုံးလို့ရတယ်။</small></p>
+<script>
+let key=0, node=null, ctx=null, wired=false;
+const pl=document.getElementById('player');
+pl.src='https://s3.us-east-005.backblazeb2.com/karaoke-test-waiyan/masone-tha-lan.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=005f3fc9a7e4e750000000004%2F20261211%2Fus-east-005%2Fs3%2Faws4_request&X-Amz-Date=20261211T092601Z&X-Amz-Expires=604800&X-Amz-SignedHeaders=host&X-Amz-Signature=e5770330354d76186cc9e841de7319ac87dfb3c06a8ea6da1ec015e574300b62';
+function applyKey(){document.getElementById('kv').textContent='Key '+(key>0?'+':'')+key; if(node) node.parameters.get('pitchSemitones').value=key;}
+document.getElementById('ku').onclick=()=>{key=Math.min(6,key+1);applyKey();};
+document.getElementById('kd').onclick=()=>{key=Math.max(-6,key-1);applyKey();};
+pl.addEventListener('play',async()=>{
+  if(wired) return; wired=true;
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    await ctx.audioWorklet.addModule('https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@0.2.1/dist/soundtouch-worklet.js');
+    node=new AudioWorkletNode(ctx,'soundtouch-processor');
+    node.parameters.get('tempo').value=1; node.parameters.get('pitchSemitones').value=key;
+    const src=ctx.createMediaElementSource(pl);
+    src.connect(node); node.connect(ctx.destination);
+    await ctx.resume();
+  }catch(e){ alert('AudioWorklet ဖွင့်မရဘူး: '+e.message); }
+});
+</script>
