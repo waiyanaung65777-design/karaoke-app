@@ -1,0 +1,1 @@
+{ "rewrites": [ { "source": "/r", "destination": "/remote.html" } ] }
