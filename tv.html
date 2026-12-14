@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Karaoke TV</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; }
   body { background: #0b0f14; color: #f3f0e6; font-family: system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
@@ -73,9 +73,14 @@ const $ = (id) => document.getElementById(id);
 const room = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
 $('roomCode').textContent = room;
 const remoteUrl = location.origin + location.pathname.replace(/tv\.html$/, 'remote.html') + '?room=' + room;
-QRCode.toCanvas(document.createElement('canvas'), remoteUrl, { width: 132, margin: 1 }, (err, canvas) => {
-  if (!err) $('qr').appendChild(canvas);
-});
+try {
+  const qr = qrcode(0, 'M');
+  qr.addData(remoteUrl);
+  qr.make();
+  $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+  const svg = $('qr').querySelector('svg');
+  if (svg) { svg.setAttribute('width', '140'); svg.setAttribute('height', '140'); }
+} catch (e) { $('qr').textContent = remoteUrl; }
 
 let queue = [];      // song ids waiting
 let nowId = null;    // currently playing song id
