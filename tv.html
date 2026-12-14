@@ -65,10 +65,8 @@
 'use strict';
 const SB_URL = 'https://iwdwukyoxscuyzbmelxy.supabase.co';
 const SB_KEY = 'sb_publishable_ixCxaOWM86tkuThi4fnOXA_S_T1HFyA';
-const SONGS = [
-  { id: 's1', title: 'မဆုံးသောလမ်း', singer: '', file: 'masone-tha-lan.mp4' },
-  { id: 's2', title: 'မှားချင်တယ်', singer: 'ဖိုးကာ', file: 'ဖိုးကာ - မှားချင်တယ် (Karaoke).mp4' },
-];
+let SONGS = [];
+fetch('songs.json').then(r=>r.json()).then(d=>{SONGS=d;renderQueue();}).catch(()=>{});
 const $ = (id) => document.getElementById(id);
 const room = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
 $('roomCode').textContent = room;
