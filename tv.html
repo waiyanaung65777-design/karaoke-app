@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karaoke TV</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0b0f14; color: #f3f0e6; font-family: system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px; background: #11161d; }
+  #qr { background: #fff; padding: 8px; border-radius: 12px; line-height: 0; }
+  #roomCode { font-size: 34px; font-weight: 800; letter-spacing: 4px; color: #7ee2a8; }
+  .hint { color: #9aa7b4; font-size: 15px; }
+  main { flex: 1; display: flex; gap: 16px; padding: 16px 20px; min-height: 0; }
+  #stage { flex: 1; background: #000; border-radius: 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  video { width: 100%; height: 100%; max-height: calc(100vh - 190px); background: #000; }
+  #idle { text-align: center; color: #9aa7b4; font-size: 22px; padding: 40px; }
+  aside { width: 300px; background: #11161d; border-radius: 16px; padding: 16px; overflow-y: auto; }
+  aside h2 { font-size: 16px; color: #9aa7b4; margin-bottom: 10px; }
+  .qitem { padding: 10px 12px; border-radius: 10px; background: #1a212b; margin-bottom: 8px; font-size: 16px; }
+  .qitem.now { background: #14532d; }
+  footer { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #11161d; }
+  button { background: #1f2937; color: #f3f0e6; border: 1px solid #334155; border-radius: 12px; padding: 12px 20px; font-size: 17px; font-weight: 700; cursor: pointer; min-height: 52px; }
+  button:active { background: #14532d; }
+  #keyVal { font-size: 20px; font-weight: 800; min-width: 90px; text-align: center; }
+  #nowTitle { font-size: 19px; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #startOverlay { position: fixed; inset: 0; background: rgba(5,8,11,.92); display: flex; flex-direction: column; gap: 18px; align-items: center; justify-content: center; z-index: 10; text-align: center; padding: 24px; }
+  #btnStart { background: #14532d; font-size: 24px; padding: 20px 44px; border-radius: 16px; }
+</style>
+</head>
+<body>
+<div id="startOverlay">
+  <div style="font-size:28px;font-weight:800">🎤 Karaoke TV</div>
+  <div class="hint">အသံ ဖွင့်ဖို့ တစ်ချက် နှိပ်ပေးပါ</div>
+  <button id="btnStart">▶ စတင်မည်</button>
+</div>
+<header>
+  <div id="qr"></div>
+  <div>
+    <div class="hint">ဖုန်းနဲ့ QR scan လုပ်ပြီး သီချင်း ရွေးပါ</div>
+    <div id="roomCode">····</div>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <div id="idle">🎵 သီချင်း စောင့်နေပါတယ်…<br><span class="hint">ဖုန်းကနေ queue ထည့်လိုက်ပါ</span></div>
+    <video id="player" crossorigin="anonymous" playsinline style="display:none"></video>
+  </div>
+  <aside>
+    <h2>Queue စာရင်း</h2>
+    <div id="queueList"><div class="hint">မရှိသေးပါ</div></div>
+  </aside>
+</main>
+<footer>
+  <div id="nowTitle">—</div>
+  <button id="btnKeyDown">Key −</button>
+  <div id="keyVal">Key 0</div>
+  <button id="btnKeyUp">Key +</button>
+  <button id="btnPause">⏸ Pause</button>
+  <button id="btnSkip">⏭ Skip</button>
+</footer>
+<script>
+'use strict';
+const SB_URL = 'https://iwdwukyoxscuyzbmelxy.supabase.co';
+const SB_KEY = 'sb_publishable_ixCxaOWM86tkuThi4fnOXA_S_T1HFyA';
+const SONGS = [
+  { id: 's1', title: 'မဆုံးသောလမ်း', singer: '', file: 'masone-tha-lan.mp4' },
+  { id: 's2', title: 'မှားချင်တယ်', singer: 'ဖိုးကာ', file: 'ဖိုးကာ - မှားချင်တယ် (Karaoke).mp4' },
+];
+const $ = (id) => document.getElementById(id);
+const room = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 31)]).join('');
+$('roomCode').textContent = room;
+const remoteUrl = location.origin + location.pathname.replace(/tv\.html$/, 'remote.html') + '?room=' + room;
+QRCode.toCanvas(document.createElement('canvas'), remoteUrl, { width: 132, margin: 1 }, (err, canvas) => {
+  if (!err) $('qr').appendChild(canvas);
+});
+
+let queue = [];      // song ids waiting
+let nowId = null;    // currently playing song id
+let key = 0;
+let audioCtx = null, stNode = null;
+
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+const channel = sb.channel('room-' + room, { config: { broadcast: { self: false } } });
+
+function songById(id) { return SONGS.find((s) => s.id === id); }
+function renderQueue() {
+  const items = [];
+  if (nowId) items.push({ id: nowId, now: true });
+  queue.forEach((id) => items.push({ id, now: false }));
+  $('queueList').innerHTML = items.length
+    ? items.map((it, i) => {
+        const s = songById(it.id);
+        return '<div class="qitem' + (it.now ? ' now' : '') + '">' + (it.now ? '▶ ' : (i) + '. ') +
+          s.title + (s.singer ? ' — ' + s.singer : '') + '</div>';
+      }).join('')
+    : '<div class="hint">မရှိသေးပါ</div>';
+  const now = nowId ? songById(nowId) : null;
+  $('nowTitle').textContent = now ? '🎤 ' + now.title + (now.singer ? ' — ' + now.singer : '') : '—';
+}
+function sendState() {
+  channel.send({ type: 'broadcast', event: 'state', payload: { queue, nowId, key, paused: $('player').paused } });
+}
+function applyKey() {
+  $('keyVal').textContent = 'Key ' + (key > 0 ? '+' : '') + key;
+  if (stNode) stNode.parameters.get('pitchSemitones').value = key;
+}
+async function ensureAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') await audioCtx.resume(); return; }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  await audioCtx.audioWorklet.addModule('https://cdn.jsdelivr.net/npm/@soundtouchjs/audio-worklet@0.2.1/dist/soundtouch-worklet.js');
+  stNode = new AudioWorkletNode(audioCtx, 'soundtouch-processor');
+  stNode.parameters.get('tempo').value = 1;
+  stNode.parameters.get('pitchSemitones').value = key;
+  const src = audioCtx.createMediaElementSource($('player'));
+  src.connect(stNode); stNode.connect(audioCtx.destination);
+}
+async function playNext() {
+  const nextId = queue.shift();
+  nowId = nextId || null;
+  renderQueue(); sendState();
+  const v = $('player');
+  if (!nextId) { v.removeAttribute('src'); v.style.display = 'none'; $('idle').style.display = 'block'; return; }
+  const song = songById(nextId);
+  try {
+    const res = await fetch(SB_URL + '/functions/v1/song-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
+      body: JSON.stringify({ file: song.file }),
+    });
+    const out = await res.json();
+    if (!out.url) throw new Error(out.error || 'no url');
+    await ensureAudio();
+    $('idle').style.display = 'none';
+    v.style.display = 'block';
+    v.src = out.url;
+    await v.play();
+  } catch (e) {
+    $('idle').style.display = 'block';
+    $('idle').innerHTML = '⚠️ သီချင်း ဖွင့်မရပါ<br><span class="hint">' + e.message + '</span>';
+    nowId = null; renderQueue(); sendState();
+  }
+}
+function addToQueue(id) {
+  if (!songById(id)) return;
+  queue.push(id);
+  renderQueue(); sendState();
+  if (!nowId) playNext();
+}
+function togglePause() {
+  const v = $('player');
+  if (!nowId) return;
+  if (v.paused) v.play(); else v.pause();
+  $('btnPause').textContent = v.paused ? '▶ Play' : '⏸ Pause';
+  setTimeout(sendState, 150);
+}
+
+channel
+  .on('broadcast', { event: 'add' }, ({ payload }) => addToQueue(payload.songId))
+  .on('broadcast', { event: 'key' }, ({ payload }) => { key = Math.max(-6, Math.min(6, key + payload.delta)); applyKey(); sendState(); })
+  .on('broadcast', { event: 'pause' }, () => togglePause())
+  .on('broadcast', { event: 'skip' }, () => { if (nowId) playNext(); })
+  .on('broadcast', { event: 'hello' }, () => sendState())
+  .subscribe();
+
+$('player').addEventListener('ended', playNext);
+$('btnKeyUp').addEventListener('click', () => { key = Math.min(6, key + 1); applyKey(); sendState(); });
+$('btnKeyDown').addEventListener('click', () => { key = Math.max(-6, key - 1); applyKey(); sendState(); });
+$('btnPause').addEventListener('click', togglePause);
+$('btnSkip').addEventListener('click', () => { if (nowId) playNext(); });
+$('btnStart').addEventListener('click', async () => {
+  try { await ensureAudio(); } catch (e) { /* video still plays without pitch shift */ }
+  $('startOverlay').style.display = 'none';
+});
+renderQueue(); applyKey();
+</script>
+</body>
+</html>
