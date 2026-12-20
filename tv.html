@@ -31,6 +31,8 @@
   body.videoOnly main { padding: 0; }
   body.videoOnly #stage { border-radius: 0; }
   body.videoOnly video { max-height: 100vh; }
+  #topBanner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9; background: rgba(10,14,20,.72); border: 1px solid rgba(126,226,168,.35); border-radius: 999px; padding: 10px 26px; font-size: 21px; font-weight: 700; text-align: center; max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .8s; pointer-events: none; }
+  #topBanner.show { opacity: 1; }
   #btnStart { background: #14532d; font-size: 24px; padding: 20px 44px; border-radius: 16px; }
 </style>
 </head>
@@ -40,6 +42,7 @@
   <div class="hint">အသံ ဖွင့်ဖို့ တစ်ချက် နှိပ်ပေးပါ</div>
   <button id="btnStart">▶ စတင်မည်</button>
 </div>
+<div id="topBanner"></div>
 <header>
   <div id="qr"></div>
   <div>
@@ -106,6 +109,7 @@ function renderQueue() {
     : '<div class="hint">မရှိသေးပါ</div>';
   const now = nowId ? songById(nowId) : null;
   $('nowTitle').textContent = now ? '🎤 ' + now.title + (now.singer ? ' — ' + now.singer : '') : '—';
+  if (typeof updateBanner === 'function') updateBanner();
 }
 function sendState() {
   channel.send({ type: 'broadcast', event: 'state', payload: { queue, nowId, key, paused: $('player').paused } });
@@ -125,6 +129,7 @@ async function ensureAudio() {
   src.connect(stNode); stNode.connect(audioCtx.destination);
 }
 async function playNext() {
+  key = 0; applyKey();
   const nextId = queue.shift();
   nowId = nextId || null;
   renderQueue(); sendState();
@@ -183,7 +188,25 @@ $('btnStart').addEventListener('click', async () => {
   $('startOverlay').style.display = 'none';
 });
 $('stage').addEventListener('click', () => document.body.classList.toggle('videoOnly'));
-renderQueue(); applyKey();
+
+let bannerFlip = false;
+function updateBanner() {
+  const b = $('topBanner');
+  const now = nowId ? songById(nowId) : null;
+  const nxt = queue.length ? songById(queue[0]) : null;
+  if (!now && !nxt) { b.classList.remove('show'); return; }
+  bannerFlip = !bannerFlip;
+  let text;
+  if (now && nxt) text = bannerFlip
+    ? '🎤 အခု ဆိုနေသည်: ' + now.title + (now.singer ? ' — ' + now.singer : '')
+    : '⏭ နောက်လာမည်: ' + nxt.title + (nxt.singer ? ' — ' + nxt.singer : '');
+  else if (now) text = '🎤 အခု ဆိုနေသည်: ' + now.title + (now.singer ? ' — ' + now.singer : '');
+  else text = '⏭ နောက်လာမည်: ' + nxt.title + (nxt.singer ? ' — ' + nxt.singer : '');
+  b.classList.remove('show');
+  setTimeout(() => { b.textContent = text; b.classList.add('show'); }, 850);
+}
+setInterval(updateBanner, 4500);
+renderQueue(); applyKey(); updateBanner();
 </script>
 </body>
 </html>

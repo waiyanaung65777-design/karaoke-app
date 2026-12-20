@@ -15,7 +15,10 @@
   .song { display: flex; align-items: center; gap: 12px; background: #11161d; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
   .song .meta { flex: 1; min-width: 0; }
   .song .title { font-size: 18px; font-weight: 700; }
-  .singerHead { font-size: 17px; font-weight: 800; color: #7ee2a8; margin: 18px 0 8px; }
+  .singerRow { display: flex; align-items: center; gap: 12px; background: #11161d; border-radius: 14px; padding: 16px; margin-bottom: 10px; cursor: pointer; }
+  .singerRow .name { flex: 1; font-size: 19px; font-weight: 800; color: #7ee2a8; }
+  .singerRow .arrow { color: #9aa7b4; font-size: 18px; }
+  .singerSongs { margin: 0 0 14px 8px; }
   .song .singer { color: #9aa7b4; font-size: 14px; }
   button { background: #14532d; color: #f3f0e6; border: none; border-radius: 12px; padding: 12px 16px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 52px; }
   button:active { filter: brightness(1.3); }
@@ -65,22 +68,40 @@ function toast(msg) {
   setTimeout(() => { t.style.display = 'none'; }, 1800);
 }
 function songById(id) { return SONGS.find((s) => s.id === id); }
-function renderSongs(filter) {
-  const f = (filter || '').trim().toLowerCase();
-  const list = SONGS.filter((s) => !f || s.title.includes(f) || (s.singer||'').toLowerCase().includes(f) || (s.search||'').includes(f));
-  if (!list.length) { $('songList').innerHTML = '<div class="hint">မတွေ့ပါ</div>'; return; }
-  const groups = {};
-  list.forEach((s) => { const k = s.singer || 'အဆိုတော် မသိ'; (groups[k] = groups[k] || []).push(s); });
-  $('songList').innerHTML = Object.keys(groups).sort().map((singer) =>
-    '<div class="singerHead">🎤 ' + singer + ' <span class="hint">(' + groups[singer].length + ')</span></div>' +
-    groups[singer].map((s) =>
-      '<div class="song"><div class="meta"><div class="title">' + s.title + '</div></div>' +
-      '<button data-add="' + s.id + '">+ Queue</button></div>').join('')
-  ).join('');
+let openSinger = null;
+function songRow(s) {
+  return '<div class="song"><div class="meta"><div class="title">' + s.title + '</div>' +
+    (s.singer ? '<div class="singer">' + s.singer + '</div>' : '') + '</div>' +
+    '<button data-add="' + s.id + '">+ Queue</button></div>';
+}
+function bindAdd() {
   document.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => {
     channel.send({ type: 'broadcast', event: 'add', payload: { songId: b.dataset.add } });
     toast('Queue ထဲ ထည့်ပြီးပြီ 🎵');
   }));
+}
+function renderSongs(filter) {
+  const f = (filter || '').trim().toLowerCase();
+  if (f) {
+    const list = SONGS.filter((s) => s.title.includes(f) || (s.singer||'').toLowerCase().includes(f) || (s.search||'').includes(f));
+    $('songList').innerHTML = list.length ? list.map(songRow).join('') : '<div class="hint">မတွေ့ပါ</div>';
+    bindAdd();
+    return;
+  }
+  const groups = {};
+  SONGS.forEach((s) => { const k = s.singer || 'အဆိုတော် မသိ'; (groups[k] = groups[k] || []).push(s); });
+  $('songList').innerHTML = Object.keys(groups).sort().map((singer) => {
+    const open = openSinger === singer;
+    return '<div class="singerRow" data-singer="' + singer.replace(/"/g, '&quot;') + '">' +
+      '<div class="name">🎤 ' + singer + '</div><span class="hint">(' + groups[singer].length + ' ပုဒ်)</span>' +
+      '<span class="arrow">' + (open ? '▲' : '▼') + '</span></div>' +
+      (open ? '<div class="singerSongs">' + groups[singer].map(songRow).join('') + '</div>' : '');
+  }).join('');
+  document.querySelectorAll('[data-singer]').forEach((row) => row.addEventListener('click', () => {
+    openSinger = openSinger === row.dataset.singer ? null : row.dataset.singer;
+    renderSongs('');
+  }));
+  bindAdd();
 }
 function renderState(st) {
   key = st.key || 0;
