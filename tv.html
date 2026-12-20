@@ -194,7 +194,9 @@ function updateBanner() {
   const b = $('topBanner');
   const now = nowId ? songById(nowId) : null;
   const nxt = queue.length ? songById(queue[0]) : null;
-  if (!now && !nxt) { b.classList.remove('show'); return; }
+  const v = $('player');
+  const nearEnd = now && v.duration && (v.duration - v.currentTime) <= 30;
+  if (!nearEnd) { b.classList.remove('show'); return; }
   bannerFlip = !bannerFlip;
   let text;
   if (now && nxt) text = bannerFlip
