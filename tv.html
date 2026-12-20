@@ -208,6 +208,7 @@ function updateBanner() {
   setTimeout(() => { b.textContent = text; b.classList.add('show'); }, 850);
 }
 setInterval(updateBanner, 4500);
+setInterval(sendState, 4000);
 renderQueue(); applyKey(); updateBanner();
 </script>
 </body>

@@ -54,7 +54,7 @@
 const SB_URL = 'https://iwdwukyoxscuyzbmelxy.supabase.co';
 const SB_KEY = 'sb_publishable_ixCxaOWM86tkuThi4fnOXA_S_T1HFyA';
 let SONGS = [];
-fetch('songs.json').then(r=>r.json()).then(d=>{SONGS=d;renderSongs($('search').value);}).catch(()=>{});
+fetch('songs.json').then(r=>r.json()).then(d=>{SONGS=d;renderSongs($('search').value);if(lastState)renderState(lastState);channel.send({type:'broadcast',event:'hello',payload:{}});}).catch(()=>{});
 const $ = (id) => document.getElementById(id);
 const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
 $('roomLabel').textContent = room || '????';
@@ -62,6 +62,7 @@ $('roomLabel').textContent = room || '????';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 const channel = sb.channel('room-' + room, { config: { broadcast: { self: false } } });
 let key = 0;
+let lastState = null;
 
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
@@ -104,6 +105,7 @@ function renderSongs(filter) {
   bindAdd();
 }
 function renderState(st) {
+  lastState = st;
   key = st.key || 0;
   $('keyVal').textContent = 'Key ' + (key > 0 ? '+' : '') + key;
   $('btnPause').textContent = st.paused ? '▶' : '⏸';
